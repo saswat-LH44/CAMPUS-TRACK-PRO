@@ -1,0 +1,78 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [postgis]
+}
+
+enum Role {
+  STUDENT
+  DRIVER
+  ADMIN
+}
+
+enum TripStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+model User {
+  id           String   @id @default(uuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(STUDENT)
+  assignedBus  Bus?     @relation("DriverBus")
+  createdAt    DateTime @default(now())
+}
+
+model Bus {
+  id          String   @id @default(uuid())
+  plateNumber String   @unique
+  busNumber   String   @unique
+  capacity    Int      @default(45)
+  isActive    Boolean  @default(false)
+  currentLat  Float?
+  currentLng  Float?
+  speed       Float?   @default(0)
+  driverId    String?  @unique
+  driver      User?    @relation("DriverBus", fields: [driverId], references: [id])
+  routeId     String?
+  route       Route?   @relation(fields: [routeId], references: [id])
+  trips       Trip[]
+}
+
+model Route {
+  id         String      @id @default(uuid())
+  name       String
+  startPoint String
+  endPoint   String
+  stops      RouteStop[]
+  buses      Bus[]
+}
+
+model RouteStop {
+  id        String @id @default(uuid())
+  name      String
+  latitude  Float
+  longitude Float
+  stopOrder Int
+  etaMins   Int    @default(5)
+  routeId   String
+  route     Route  @relation(fields: [routeId], references: [id], onDelete: Cascade)
+}
+
+model Trip {
+  id        String     @id @default(uuid())
+  busId     String
+  bus       Bus        @relation(fields: [busId], references: [id])
+  status    TripStatus @default(IN_PROGRESS)
+  startedAt DateTime   @default(now())
+  endedAt   DateTime?
+}
